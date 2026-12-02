@@ -1,0 +1,20 @@
+<div class="flex flex-col gap-2">
+  <div class="flex items-baseline justify-between">
+    <label for="input-speed" class="text-(--fs-mini) text-(--fg-mini-text)">
+      {{ label }}
+    </label>
+    <span class="text-(--fs-mini) font-mono tabular-nums text-(--fg-default)">
+      {{ value }} {{ valueSuffix }}
+    </span>
+  </div>
+  <input
+    id="input-speed"
+    type="range"
+    [min]="min()"
+    [max]="max()"
+    [step]="step()"
+    [value]="value"
+    (input)="onInput($event)"
+    class="w-full cursor-pointer accent-(--btn-primary)"
+  />
+</div>

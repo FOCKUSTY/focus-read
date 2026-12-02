@@ -1,0 +1,111 @@
+<div class="min-h-screen w-full flex items-start justify-center p-6">
+  <div class="w-full max-w-3xl flex flex-col gap-8 pt-12">
+    <header class="text-center flex flex-col gap-2">
+      <h1
+        class="text-(--fs-h1) font-semibold tracking-tight text-(--fg-default)"
+      >
+        Точка чтения
+      </h1>
+      <p class="text-(--fs-mini) text-(--fg-mini-text)">
+        Читай слова в одной точке — глазами не бегай
+      </p>
+    </header>
+
+    @let reading = _reading(); @if (!reading) {
+    <section
+      class="bg-(--bg-smooth) border border-(--bg-smooth-light) rounded-2xl p-6 md:p-8 flex flex-col gap-6"
+    >
+      <h2 class="text-(--fs-h3) font-semibold text-(--fg-default)">
+        Настройки
+      </h2>
+
+      <div class="flex flex-col gap-2">
+        <label for="input-text" class="text-(--fs-mini) text-(--fg-mini-text)">
+          Текст
+        </label>
+        <textarea
+          id="input-text"
+          [value]="_text()"
+          (input)="_text.set($any($event.target).value)"
+          rows="8"
+          placeholder="Вставьте текст..."
+          class="w-full bg-(--bg-default) border border-(--bg-smooth-light) rounded-lg p-3 text-(--fs-base) text-(--fg-default) leading-relaxed resize-y outline-none transition-colors placeholder:text-(--fg-mini-text-30) focus:border-(--btn-primary)"
+        ></textarea>
+      </div>
+
+      <read-input
+        label="Скорость"
+        ,
+        valueSuffix="сл/мин"
+        ,
+        [min]="60"
+        [max]="1200"
+        [step]="10"
+        [value]="`${_speed()}`"
+        (input)="_speed.set(+$any($event.target).value)"
+      />
+
+      <read-input
+        label="Слов за раз"
+        ,
+        valueSuffix=""
+        ,
+        [min]="1"
+        [max]="5"
+        [step]="1"
+        [value]="`${_tokens_count()}`"
+        ,
+        (input)="_tokens_count.set(+$any($event.target).value)"
+      />
+
+      <read-input
+        label="Размер текста"
+        ,
+        valueSuffix="px"
+        ,
+        [min]="16"
+        [max]="72"
+        [step]="2"
+        [value]="`${_size()}`"
+        ,
+        (input)="_size.set(+$any($event.target).value)"
+      />
+
+      <div class="pt-2">
+        <tv-button (clicked)="onStartButtonClick()">Запустить</tv-button>
+      </div>
+    </section>
+
+    } @else {
+    <section
+      class="bg-(--bg-smooth) border border-(--bg-smooth-light) rounded-2xl p-6 md:p-8 flex flex-col gap-6 min-h-[60vh]"
+    >
+      <div class="flex-1 flex items-center justify-center px-4">
+        @let countdown = _countdown(); @let text = _displayed_text(); @if
+        (countdown) {
+        <p class="text-(--fs-h2) text-(--fg-mini-text) animate-pulse">
+          {{ countdown }}
+        </p>
+        } @else if (text) { @if (_tokens_count() === 1) {
+        <rsvp-word
+          [word]="text"
+          [style.fontSize.px]="_size()"
+          class="font-medium leading-tight"
+        />
+        } @else {
+        <h2
+          [style.fontSize.px]="_size()"
+          class="text-center font-medium leading-tight break-words text-(--fg-default)"
+        >
+          {{ text }}
+        </h2>
+        } }
+      </div>
+
+      <div class="flex justify-center">
+        <tv-button (clicked)="onStopButtonClick()">Остановить</tv-button>
+      </div>
+    </section>
+    }
+  </div>
+</div>
