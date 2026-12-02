@@ -1,3 +1,9 @@
-<div>
-  <p>Hello</p>
+<div class="page-center">
+  <h3>Привет, посмотри на пример:</h3>
+  @let text = _displayed_text(); @if (text) {
+  <h2>{{ text }}</h2>
+  <tv-button (clicked)="onStopButtonClick()">Остановить</tv-button>
+  } @else {
+  <tv-button (clicked)="onStartButtonClick()">Запустить</tv-button>
+  }
 </div>
