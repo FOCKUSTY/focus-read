@@ -1,15 +1,16 @@
 import { RsvpWord, TvButton, ReadInput } from "@/app/components";
 import { BASE_SPEED, PLACEHOLDER } from "@/constants";
-import { tokenize, wpmToMsPerWord } from "@/utils";
-import { Component, OnDestroy, signal } from "@angular/core";
+import {
+  plural,
+  Timer,
+  TimersHandler,
+  tokenize,
+  wpmToMsPerWord,
+} from "@/utils";
+import { Component, HostListener, OnDestroy, signal } from "@angular/core";
 
 function pluralSeconds(n: number): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 14) return "секунд";
-  if (mod10 === 1) return "секунду";
-  if (mod10 >= 2 && mod10 <= 4) return "секунды";
-  return "секунд";
+  return plural(n, ["секунду", "секунды", "секунд"]);
 }
 
 @Component({
@@ -26,83 +27,135 @@ export class Read implements OnDestroy {
   protected readonly _speed = signal<number>(BASE_SPEED);
   protected readonly _tokens_count = signal<number>(1);
   protected readonly _size = signal<number>(32);
+  protected readonly _paused = signal<boolean>(false);
 
-  private _tokens: string[] = [];
-  private _timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly _timers_handler = new TimersHandler();
 
   public ngOnDestroy(): void {
-    this.clearTimer();
+    this._timers_handler.reset();
   }
 
   protected onStartButtonClick(): void {
     const tokens = tokenize(this._text());
     if (tokens.length === 0) return;
 
-    this._tokens = tokens;
-    this.clearTimer();
+    this._timers_handler.reset();
     this._reading.set(true);
+    this._paused.set(false);
     this._displayed_text.set(null);
-    this.runCountdown(3, () => this.showText());
+    this._countdown.set(null);
+
+    this._timers_handler.add(
+      new Timer(
+        { delay: 1000, firstWithout: true, maxIterations: 4 },
+        {
+          tick: ({ iteration }) => {
+            const remaining = 3 - iteration;
+            this._countdown.set(
+              `Начнём через ${remaining} ${pluralSeconds(remaining)}`,
+            );
+          },
+          onDone: () => {
+            this._countdown.set(null);
+            this._timers_handler.next();
+          },
+        },
+      ),
+    );
+
+    const chunk = Math.max(1, Math.floor(this._tokens_count()));
+    const speed = wpmToMsPerWord(this._speed()) * chunk;
+    const totalChunks = Math.ceil(tokens.length / chunk);
+    this._timers_handler.add(
+      new Timer(
+        { delay: speed, firstWithout: true, maxIterations: totalChunks },
+        {
+          tick: ({ iteration }) => {
+            const slice = tokens.slice(
+              iteration * chunk,
+              iteration * chunk + chunk,
+            );
+            this._displayed_text.set(slice.join(" "));
+          },
+          onDone: () => {
+            this._reading.set(false);
+            this._paused.set(false);
+            this._displayed_text.set(null);
+          },
+        },
+      ),
+    );
+
+    this._timers_handler.execute();
   }
 
   protected onStopButtonClick(): void {
-    this.clearTimer();
+    this._timers_handler.reset();
     this._reading.set(false);
+    this._paused.set(false);
     this._displayed_text.set(null);
     this._countdown.set(null);
   }
 
-  private runCountdown(from: number, onDone: () => void): void {
-    let remaining = from;
-    this._countdown.set(
-      `Начнём через ${remaining} ${pluralSeconds(remaining)}`,
-    );
+  @HostListener("document:keydown", ["$event"])
+  protected onKeyDown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
 
-    const tick = () => {
-      remaining--;
-      if (remaining <= 0) {
-        this._countdown.set(null);
-        onDone();
-        return;
-      }
-      this._countdown.set(
-        `Начнём через ${remaining} ${pluralSeconds(remaining)}`,
-      );
-      this._timer = setTimeout(tick, 1000);
-    };
+    if (
+      target?.tagName === "INPUT" ||
+      target?.tagName === "TEXTAREA" ||
+      target?.tagName === "BUTTON" ||
+      target?.isContentEditable
+    ) {
+      return;
+    }
 
-    this._timer = setTimeout(tick, 1000);
-  }
-
-  private showText(): void {
-    this.clearTimer();
-
-    const tokens = this._tokens;
-    const chunk = Math.max(1, Math.floor(this._tokens_count()));
-    const msPerChunk = wpmToMsPerWord(this._speed()) * chunk;
-
-    let index = 0;
-
-    const tick = () => {
-      if (index >= tokens.length) {
-        this.clearTimer();
-        this._displayed_text.set(null);
-        this._reading.set(false);
-        return;
+    if (event.code === "Escape") {
+      if (this._reading()) {
+        event.preventDefault();
+        this.onStopButtonClick();
       }
 
-      const slice = tokens.slice(index, index + chunk);
-      this._displayed_text.set(slice.join(" "));
-      index += chunk;
-      this._timer = setTimeout(tick, msPerChunk);
-    };
+      return;
+    }
 
-    tick();
+    if (this._countdown() !== null) return;
+    if (!this._reading()) return;
+
+    event.preventDefault();
+    this.executeTimerControl(event.code);
   }
 
-  private clearTimer(): void {
-    if (this._timer === null) return;
-    clearTimeout(this._timer);
-    this._timer = null;
+  private togglePause(): void {
+    const timer = this._timers_handler.current;
+    if (!timer) return;
+
+    if (timer.paused) {
+      timer.resume();
+    } else {
+      timer.pause();
+    }
+  }
+
+  private timerControl(timer: Timer): Record<string, Function> {
+    return {
+      Space: () => {
+        this.togglePause();
+      },
+      ArrowLeft: () => {
+        timer.step(-1);
+      },
+      ArrowRight: () => {
+        timer.step(1);
+      },
+    };
+  }
+
+  private executeTimerControl(eventCode: string) {
+    const timer = this._timers_handler.current;
+    if (!timer) return;
+
+    const control = this.timerControl(timer)[eventCode];
+    return control?.();
   }
 }

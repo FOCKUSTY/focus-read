@@ -9,8 +9,10 @@
     "isolatedModules": true,
     "experimentalDecorators": true,
     "importHelpers": true,
-    "target": "ES2022",
-    "module": "preserve",
+    "target": "ES2024",
+    "module": "CommonJS",
+    "strict": true,
+    "strictNullChecks": true,
     "paths": {
       "@/*": ["./src/*"]
     }

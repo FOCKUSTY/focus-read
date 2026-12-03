@@ -35,9 +35,7 @@
 
       <read-input
         label="Скорость"
-        ,
         valueSuffix="сл/мин"
-        ,
         [min]="60"
         [max]="1200"
         [step]="10"
@@ -47,27 +45,21 @@
 
       <read-input
         label="Слов за раз"
-        ,
         valueSuffix=""
-        ,
         [min]="1"
         [max]="5"
         [step]="1"
         [value]="`${_tokens_count()}`"
-        ,
         (input)="_tokens_count.set(+$any($event.target).value)"
       />
 
       <read-input
         label="Размер текста"
-        ,
         valueSuffix="px"
-        ,
         [min]="16"
         [max]="72"
         [step]="2"
         [value]="`${_size()}`"
-        ,
         (input)="_size.set(+$any($event.target).value)"
       />
 
@@ -100,6 +92,18 @@
           {{ text }}
         </h2>
         } }
+      </div>
+
+      <div class="flex flex-col items-center gap-3">
+        @if (_paused()) {
+        <p class="text-[var(--fs-mini)] text-[var(--fg-mini-text)]">
+          На паузе — пробел чтобы продолжить
+        </p>
+        } @else {
+        <p class="text-[var(--fs-mini)] text-[var(--fg-mini-text-30)]">
+          Пробел — пауза · ← → — по словам · Esc — стоп
+        </p>
+        }
       </div>
 
       <div class="flex justify-center">
