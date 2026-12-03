@@ -1,71 +1,172 @@
-# AngularTemplate
+# focus-read
 
-This project was generated using
-[Angular CLI](https://github.com/angular/angular-cli) version 22.0.8.
+**Точка чтения** — читалка-телесуфлёр: текст показывается по одному
+слову в одной точке экрана с заданной скоростью. Глаза не бегают по
+строкам — мозг фокусируется на смысле.
 
-## Development server
+По сути это **RSVP** (Rapid Serial Visual Presentation) с **ORP**
+(Optimal Recognition Point): в каждом слове выделяется буква, через
+которую оно распознаётся быстрее всего, и слово выравнивается по этой
+букве в центре экрана. В итоге глаз всегда смотрит в одну и ту же
+точку, а не «скачет» по строке.
 
-To start a local development server, run:
+---
+
+## Возможности
+
+- **Скорость чтения** — от 60 до 1200 слов в минуту, слайдер с
+  шагом 10.
+- **Слов за раз** — 1–5 слов в одном кадре (от классического RSVP до
+  коротких фраз).
+- **Размер текста** — 16–72 px, чтобы читать было комфортно и на
+  телефоне, и на большом мониторе.
+- **ORP-выравнивание** — центральная буква каждого слова всегда в
+  одной точке. Работает для кириллицы, латиницы, цифр, пунктуации и
+  слов с дефисами.
+- **Обратный отсчёт** перед стартом — 3 секунды, чтобы успеть
+  пересесть поудобнее.
+- **Управление с клавиатуры** — пробел, стрелки, Esc.
+- **Пауза и продолжение** с сохранением позиции — можно отвлечься и
+  вернуться к тому же слову.
+- **Тёмная тема** — единственная и, судя по отзывам, достаточная.
+
+---
+
+## Как это работает
+
+### RSVP
+
+Классическое чтение — это прыжки глаз по строке с фиксациями на каждом
+слове. Мозг тратит время не только на распознавание слов, но и на
+планирование следующего прыжка (саккады). RSVP убирает эту статью
+расходов: слово появляется в одной точке, следующее — там же. Глазам
+не нужно двигаться.
+
+### ORP
+
+При чтении глаз фиксируется не в геометрическом центре слова, а **чуть
+левее** — на 25–30% от начала. Позиция зависит от длины: чем слово
+длиннее, тем правее смещается оптимальная точка. `focus-read`
+вычисляет ORP-индекс по длине в буквах/цифрах (пунктуация по краям не
+считается):
+
+| Длина (букв) | Индекс ORP |
+| ------------ | ---------- |
+| 1            | 0          |
+| 2–5          | 1          |
+| 6–9          | 2          |
+| 10–13        | 3          |
+| 14+          | 4          |
+
+Слово рендерится тремя `<span>` — `before` / `orp` / `after` — внутри
+CSS-grid с колонками `1fr auto 1fr`. Средняя колонка с единственной
+ORP-буквой автоматически оказывается в центре хоста, `before` и
+`after` прижимаются к ней. Никаких `canvas.measureText` и
+`getBoundingClientRect`.
+
+---
+
+## Управление
+
+| Клавиша  | Действие           |
+| -------- | ------------------ |
+| `Пробел` | Пауза / продолжить |
+| `←`      | Предыдущее слово   |
+| `→`      | Следующее слово    |
+| `Esc`    | Остановить чтение  |
+
+Стрелки работают и на паузе: слово обновится, таймер останется стоять.
+
+---
+
+## Стек
+
+- **Angular** (standalone-компоненты, signals, `@if` / `@let` /
+  `input()`)
+- **TypeScript** (strict)
+- **Tailwind CSS** v4 (CSS-first конфиг, переменные темы через
+  `@import "tailwindcss"`)
+- **SSR** через `@angular/ssr` + Express (prerender всех маршрутов)
+
+---
+
+## Быстрый старт
 
 ```bash
-ng serve
+# Установка зависимостей
+npm install
+
+# Dev-сервер (http://localhost:4200)
+npm start
+
+# Production-сборка
+npm run build
+
+# SSR-сервер после сборки (http://localhost:4000)
+npm run serve:ssr
 ```
 
-Once the server is running, open your browser and navigate to
-`http://localhost:4200/`. The application will automatically reload
-whenever you modify any of the source files.
+---
 
-## Code scaffolding
+## Структура проекта
 
-Angular CLI includes powerful code scaffolding tools. To generate a
-new component, run:
-
-```bash
-ng generate component component-name
+```
+src/
+├── app/
+│   ├── components/
+│   │   ├── rsvp/           # <rsvp-word> — ORP-рендер одного слова
+│   │   ├── read-input/     # <read-input> — слайдер с лейблом и значением
+│   │   └── tv-button/      # <tv-button> — базовая кнопка
+│   ├── pages/read/         # страница чтения (единственная)
+│   ├── layouts/nolayout/   # layout без обвязки
+│   └── app.module.ts       # корневой роутинг
+├── utils/
+│   ├── classes/
+│   │   ├── timer.utils.ts          # Timer — один таймаут с pause/resume/seek
+│   │   └── timers-handler.utils.ts # TimersHandler — последовательность фаз
+│   ├── tokenize.ts         # разбиение текста на слова с учётом пунктуации и тире
+│   ├── orp.ts              # вычисление ORP-индекса и разбиение слова
+│   ├── convert-speed.ts    # WPM ↔ миллисекунды на слово
+│   ├── plural.ts           # русские формы склонения
+│   └── use-layout.ts       # хелпер для роутинга с layout
+└── constants/              # BASE_SPEED, PLACEHOLDER и т.п.
 ```
 
-For a complete list of available schematics (such as `components`,
-`directives`, or `pipes`), run:
+---
 
-```bash
-ng generate --help
+## Как устроена читалка
+
+Чтение — это **последовательность фаз**, каждая фаза — отдельный
+`Timer` с собственными `delay` и `maxIterations`. `TimersHandler`
+управляет переходами.
+
+```
+countdown (3 тика × 1000 мс)
+        ↓ onDone → next()
+reading (N чанков × 60000/wpm мс)
+        ↓ onDone → стоп
 ```
 
-## Building
+`Timer` поддерживает паузу (`pause` / `resume`), навигацию по словам
+(`step` / `seek`) и не даёт повторному `execute()` запустить второй
+параллельный цикл.
 
-To build the project run:
+---
 
-```bash
-ng build
-```
+## Roadmap
 
-This will compile your project and store the build artifacts in the
-`dist/` directory. By default, the production build optimizes your
-application for performance and speed.
+- [ ] Прогресс-бар чтения (`index / totalChunks`)
+- [ ] Сохранение прогресса в `localStorage` — вернуться к тому же
+      слову после перезагрузки
+- [ ] Загрузка файлов `.txt` / `.epub`
+- [ ] Аккаунты и синхронизация между устройствами
+- [ ] Настройка ORP-цвета
+- [ ] Тёма «сепия» и авто-переключение по системной теме
+- [ ] Подсветка текущего слова при `tokens_count > 1` (сейчас ORP
+      работает только для одиночных слов)
 
-## Running unit tests
+---
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test
-runner, use the following command:
+## Лицензия
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by
-default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed
-command references, visit the
-[Angular CLI Overview and Command Reference](https://angular.dev/tools/cli)
-page.
+MIT — делайте что хотите, только ссылайтесь на источник.
